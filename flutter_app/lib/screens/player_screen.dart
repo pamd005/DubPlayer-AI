@@ -88,7 +88,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _initDeviceControls() async {
     try {
-      _currentBrightness = await ScreenBrightness().application;
+      _currentBrightness = await ScreenBrightness.instance.application;
     } catch (_) {}
     try {
       _currentVolume = await VolumeController().getVolume();
@@ -369,7 +369,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           final delta = -d.delta.dy / 300.0;
           if (isLeft) {
             _currentBrightness = (_currentBrightness + delta).clamp(0.05, 1.0);
-            ScreenBrightness().setApplicationScreenBrightness(_currentBrightness);
+            ScreenBrightness.instance.setApplicationScreenBrightness(_currentBrightness);
             _showGestureHud('☀ ${(_currentBrightness * 100).round()}%');
           } else {
             _currentVolume = (_currentVolume + delta).clamp(0.0, 1.0);
