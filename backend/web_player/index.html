@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DubPlayer AI — Live AI Dubbing Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">DP</div>
+        <div>
+          <h1>DubPlayer <span>AI</span></h1>
+          <p class="subtitle">Real-Time AI Video Dubbing • Voice Cloning • BGM Preservation</p>
+        </div>
+      </div>
+      <div class="status-pills">
+        <span id="gpuPill" class="pill pill-dim">Checking AI engine...</span>
+        <span id="wsPill" class="pill pill-dim">WS Idle</span>
+        <label class="upload-btn">
+          + Upload Video
+          <input type="file" id="fileInput" accept=".mp4,.mkv,.avi,.mov,.webm,.m4v,.ts" hidden />
+        </label>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: Video Stage -->
+      <section class="stage-column">
+        <div class="player-frame" id="playerFrame">
+          <video id="videoEl" playsinline preload="metadata" crossorigin="anonymous"></video>
+
+          <!-- Overlay Top Bar (MX Player style) -->
+          <div class="player-overlay-top">
+            <div class="video-title" id="activeVideoTitle">Select a video to start</div>
+            <div class="overlay-badges">
+              <span id="audioModeBadge" class="badge badge-original">ORIGINAL</span>
+              <span id="langPairBadge" class="badge badge-lang">AUTO → HI</span>
+              <span id="cloneBadge" class="badge badge-clone hidden">VOICE CLONE ON</span>
+            </div>
+          </div>
+
+          <!-- Dual Live Subtitles -->
+          <div class="subtitle-box" id="subtitleBox">
+            <div class="sub-translated" id="subTranslated"></div>
+            <div class="sub-original" id="subOriginal"></div>
+          </div>
+
+          <!-- Buffering / Live Status Banner -->
+          <div class="buffer-banner hidden" id="bufferBanner">
+            <span class="spinner"></span>
+            <span id="bufferText">Preparing live AI dub...</span>
+          </div>
+
+          <!-- Bottom Controls Bar -->
+          <div class="player-controls">
+            <div class="seek-row">
+              <span id="timeCur">00:00</span>
+              <div class="seek-track-wrap">
+                <div class="buffered-bar" id="dubBufferBar"></div>
+                <input type="range" id="seekBar" min="0" max="100" step="0.05" value="0" />
+              </div>
+              <span id="timeDur">00:00</span>
+            </div>
+            <div class="btn-row">
+              <div class="left-btns">
+                <button id="playPauseBtn" class="icon-btn primary-icon" title="Play / Pause">▶</button>
+                <button id="back10Btn" class="icon-btn" title="Back 10s">-10s</button>
+                <button id="fwd10Btn" class="icon-btn" title="Forward 10s">+10s</button>
+                <button id="detectBtn" class="ctrl-btn accent">🎙 Detect Language</button>
+              </div>
+              <div class="right-btns">
+                <button id="audioSwitchBtn" class="switch-pill original" title="Instant Original / Dubbed switch">
+                  <span class="dot"></span>
+                  <span id="audioSwitchLabel">Original Audio</span>
+                </button>
+                <button id="cloneConsentBtn" class="ctrl-btn" title="Voice cloning with consent">🗣 Clone Voice</button>
+                <button id="fullscreenBtn" class="icon-btn" title="Fullscreen">⛶</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Strip -->
+        <div class="telemetry-strip">
+          <div class="metric">
+            <span class="label">Total Chunk Latency</span>
+            <span class="value" id="mTotal">—</span>
+          </div>
+          <div class="metric">
+            <span class="label">Separate</span>
+            <span class="value" id="mSep">—</span>
+          </div>
+          <div class="metric">
+            <span class="label">Whisper ASR</span>
+            <span class="value" id="mAsr">—</span>
+          </div>
+          <div class="metric">
+            <span class="label">Translate</span>
+            <span class="value" id="mTrans">—</span>
+          </div>
+          <div class="metric">
+            <span class="label">Neural TTS</span>
+            <span class="value" id="mTts">—</span>
+          </div>
+          <div class="metric">
+            <span class="label">Voice Clone</span>
+            <span class="value" id="mClone">—</span>
+          </div>
+          <div class="metric">
+            <span class="label">Pitch / Gender</span>
+            <span class="value" id="mPitch">—</span>
+          </div>
+        </div>
+
+        <!-- Live Transcript Feed -->
+        <div class="card transcript-card">
+          <div class="card-head">
+            <h3>Live Dubbed Transcript</h3>
+            <span id="chunkCounter" class="muted">0 chunks dubbed</span>
+          </div>
+          <div class="transcript-list" id="transcriptList">
+            <p class="empty-hint">Click <strong>Detect Language</strong> or start <strong>Live AI Dub</strong> to see real-time ASR → Translation → TTS chunks here.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Library & Controls -->
+      <aside class="side-column">
+        <div class="card">
+          <div class="card-head">
+            <h3>Video Library</h3>
+            <button id="refreshVideosBtn" class="link-btn">Refresh</button>
+          </div>
+          <div class="video-list" id="videoList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Live Dubbing Controls</h3>
+          </div>
+          <div class="form-group">
+            <label for="targetLangSelect">Target Dub Language</label>
+            <select id="targetLangSelect"></select>
+          </div>
+          <div class="form-group">
+            <label for="translatorSelect">Translation Engine</label>
+            <select id="translatorSelect">
+              <option value="auto">Auto (Local GPU NLLB-200 • Unlimited)</option>
+              <option value="nllb">Local GPU NLLB-200 (Offline, Zero Limits)</option>
+              <option value="google">Google Translate (Cloud)</option>
+              <option value="gemini">Google Gemini (Free Tier 15 RPM)</option>
+              <option value="ollama">Ollama Local LLM</option>
+            </select>
+          </div>
+          <div class="form-group toggle-row">
+            <span>Preserve BGM &amp; SFX</span>
+            <input type="checkbox" id="preserveBgmCheck" checked />
+          </div>
+          <div class="form-group">
+            <label for="bgmGainRange">BGM Level <span id="bgmGainVal">85%</span></label>
+            <input type="range" id="bgmGainRange" min="0" max="130" value="85" />
+          </div>
+          <div class="form-group">
+            <label for="duckRange">Auto Ducking Under Speech <span id="duckVal">45%</span></label>
+            <input type="range" id="duckRange" min="0" max="95" value="45" />
+          </div>
+          <div class="form-group">
+            <label for="chunkSecRange">Live Window Size <span id="chunkSecVal">4.0s</span></label>
+            <input type="range" id="chunkSecRange" min="2.0" max="6.0" step="0.2" value="4.0" />
+          </div>
+
+          <div class="action-stack">
+            <button id="startDubBtn" class="btn-primary">⚡ Start Live AI Dubbing</button>
+            <button id="stopDubBtn" class="btn-secondary hidden">■ Stop Live Dubbing</button>
+          </div>
+        </div>
+
+        <div class="card privacy-card">
+          <h4>🛡 Voice Cloning Ethics</h4>
+          <p id="consentStatusText">Consent not granted. Using gender-matched neural voices.</p>
+          <button id="revokeConsentBtn" class="link-btn danger hidden">Revoke &amp; Purge Voice Profile</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Auto Language Detection Popup -->
+  <div class="modal-backdrop hidden" id="langModal">
+    <div class="modal">
+      <div class="modal-badge">🎙 Auto Language Detection</div>
+      <h2 id="langModalTitle">Detected Language: English.</h2>
+      <p class="modal-sub" id="langModalPrompt">Which language would you like to hear?</p>
+      <div class="sample-quote" id="langModalSample"></div>
+      <div class="lang-grid" id="langChoiceGrid"></div>
+      <div class="modal-footer">
+        <label class="consent-inline">
+          <input type="checkbox" id="modalCloneCheck" />
+          <span>Also preserve speaker's voice (with consent)</span>
+        </label>
+        <div class="modal-actions">
+          <button id="closeLangModalBtn" class="btn-secondary">Watch Original</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Cloning Consent Dialog -->
+  <div class="modal-backdrop hidden" id="consentModal">
+    <div class="modal">
+      <div class="modal-badge warning">🗣️ Consent Required</div>
+      <h2>Enable AI Voice Cloning?</h2>
+      <p class="modal-sub">
+        DubPlayer AI analyzes the speaker's pitch (F0) and spectral timbre in memory to adapt the dubbed voice.
+        Your reference profile is <strong>strictly ephemeral</strong> for this session and purged immediately when you revoke consent or close the player.
+      </p>
+      <ul class="consent-points">
+        <li>Confirm you have permission to adapt/clone voices in this video.</li>
+        <li>No voice prints are saved to disk or shared externally.</li>
+        <li>Works in real time across Hindi, Marathi, Tamil, Telugu, and more.</li>
+      </ul>
+      <div class="modal-actions right">
+        <button id="cancelConsentBtn" class="btn-secondary">Keep Neural Voice</button>
+        <button id="grantConsentBtn" class="btn-primary">I Consent — Enable Cloning</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

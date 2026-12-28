@@ -1,0 +1,30 @@
+# Local credentials and environment files
+.env
+**/.env
+!**/.env.example
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Flutter and Android generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+**/.gradle/
+android/local.properties
+
+# Video and generated audio assets are intentionally kept out of this source-only push
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.m4v
+*.ts
+*.flv
+*.mp3
+*.wav
