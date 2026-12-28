@@ -27,9 +27,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Flutter (stable)
+      - name: Set up Flutter (3.29.3)
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: "3.29.3"
           channel: stable
           cache: true
 
